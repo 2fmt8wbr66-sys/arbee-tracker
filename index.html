@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
+<meta name="arbee-version" content="2026.12.29.1">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="180x180" href="apple-touch-icon.png">
 <title>Arbee Tracker</title>
@@ -140,10 +141,23 @@ nav span{font-size:21px}
   .card:hover{border-color:#456487;box-shadow:0 12px 28px #02081770,inset 0 1px 0 #ffffff0b}
   .metric:hover{transform:translateY(-2px);border-color:#52749a}
 }
+/* App update notice */
+.update-panel{margin:12px 15px 0;padding:12px 14px;border:1px solid #365477;border-radius:13px;background:linear-gradient(120deg,#172a43,#132238);color:#dcecff;font-size:12px;box-shadow:0 5px 16px #02081755}
+.update-panel .row{align-items:center;flex-wrap:wrap}
+.update-panel strong{font-size:12px;color:#a9d5ff}
+.update-panel p{margin:5px 0 0;color:#a9bad0;line-height:1.45}
+.update-panel .secondary{margin-top:8px}
+.update-panel .primary{width:auto;padding:9px 13px;margin-top:8px;font-size:12px}
+.update-panel[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header><div class="brand">ARBEE <span>TRACKER</span></div><p>DON'T BE SHIT. GET FIT.</p></header>
+<header><div class="brand">ARBEE <span>TRACKER</span></div><p>YOUR JOURNEY. YOUR PROGRESS.</p></header>
+<div id="updatePanel" class="update-panel" hidden aria-live="polite">
+  <div class="row"><strong id="updateTitle">App version</strong><span class="muted" id="versionLabel">Version 2026.12.29.1</span></div>
+  <p id="updateMessage">Checking for updates…</p>
+  <div class="row"><button id="updateNow" class="primary" type="button" hidden>Update app</button><button id="checkAgain" class="secondary" type="button">Check again</button></div>
+</div>
 <main>
 <section id="home">
 <h2>My Journey</h2><p class="subhead" id="today"></p>
@@ -195,9 +209,18 @@ nav span{font-size:21px}
 <button onclick="showTab('insights',this)"><span>◎</span>Insights</button>
 </nav>
 <script>
+const APP_VERSION='2026.12.29.1';
 const KEY='arbee-weights-v1',GOAL='arbee-goal-v1',MEASURE_KEY='arbee-measurements-v2',MILESTONE_KEY='arbee-milestones-v2';
 let weights=readJSON(KEY,[]),goal=Number(localStorage.getItem(GOAL)||0),measurements=readJSON(MEASURE_KEY,[]),milestones=readJSON(MILESTONE_KEY,[]),photos=[],db,trendDays=90,objectUrls=[];
 function readJSON(key,fallback){try{return JSON.parse(localStorage.getItem(key)||'null')??fallback}catch{return fallback}}
+function versionParts(v){return String(v||'').split('.').map(n=>Number.parseInt(n,10)||0)}
+function isNewerVersion(remote,current){const a=versionParts(remote),b=versionParts(current);for(let i=0;i<Math.max(a.length,b.length);i++){if((a[i]||0)>(b[i]||0))return true;if((a[i]||0)<(b[i]||0))return false}return false}
+function setUpdatePanel(message,{available=false,show=false}={}){const panel=document.getElementById('updatePanel');panel.hidden=!show;document.getElementById('versionLabel').textContent='Version '+APP_VERSION;document.getElementById('updateMessage').textContent=message;document.getElementById('updateTitle').textContent=available?'Update available':'App version';document.getElementById('updateNow').hidden=!available}
+async function checkForUpdates(){const panel=document.getElementById('updatePanel');if(!panel)return;setUpdatePanel('Checking for updates…',{show:true});try{const checkUrl=new URL(location.href);checkUrl.searchParams.set('_arbee_check',String(Date.now()));const response=await fetch(checkUrl.href,{cache:'no-store',credentials:'same-origin'});if(!response.ok)throw new Error('Update check failed');const html=await response.text();const doc=new DOMParser().parseFromString(html,'text/html');const remote=doc.querySelector('meta[name="arbee-version"]')?.content?.trim();if(!remote)throw new Error('Version information not found');if(isNewerVersion(remote,APP_VERSION)){window.arbeeAvailableVersion=remote;setUpdatePanel('A newer version ('+remote+') is ready. Your saved tracker data will stay on this device.',{available:true,show:true})}else{setUpdatePanel('You’re up to date. Updates are checked automatically when you open the app.',{show:true});window.setTimeout(()=>{if(!window.arbeeAvailableVersion)panel.hidden=true},5000)}}catch(error){setUpdatePanel('Could not check for updates right now. Your saved data is safe. Try again when you have a connection.',{show:true})}}
+function applyAppUpdate(){const remote=window.arbeeAvailableVersion;if(!remote)return;const updateUrl=new URL(location.href);updateUrl.searchParams.set('_arbee_update',remote+'-'+Date.now());location.replace(updateUrl.href)}
+document.getElementById('checkAgain').addEventListener('click',checkForUpdates);
+document.getElementById('updateNow').addEventListener('click',applyAppUpdate);
+
 function localDate(d=new Date()){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 function monday(date){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return localDate(d)}
 function weekEnd(start){const d=new Date(start+'T12:00:00');d.setDate(d.getDate()+6);return localDate(d)}
@@ -235,6 +258,7 @@ async function exportBackup(){try{const photoData=[];for(const p of photos)photo
 function dataURLToBlob(data){const [head,body]=data.split(',');const mime=(head.match(/data:(.*?);base64/)||[])[1]||'image/jpeg';const binary=atob(body),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return new Blob([bytes],{type:mime})}
 async function importBackup(event){const file=event.target.files[0];if(!file)return;if(!confirm('Restore this backup? This will replace the data currently stored in this browser.')){event.target.value='';return}try{const data=JSON.parse(await file.text());if(data.format!=='arbee-tracker-backup'||!Array.isArray(data.weights)||!Array.isArray(data.photos))throw new Error('Invalid backup');weights=data.weights;goal=Number(data.goal)||0;measurements=Array.isArray(data.measurements)?data.measurements:[];milestones=Array.isArray(data.milestones)?data.milestones:[];saveWeights();localStorage.setItem(GOAL,String(goal));localStorage.setItem(MEASURE_KEY,JSON.stringify(measurements));localStorage.setItem(MILESTONE_KEY,JSON.stringify(milestones));const tx=db.transaction('photos','readwrite'),store=tx.objectStore('photos');store.clear();for(const p of data.photos){if(typeof p.data!=='string')continue;store.add({date:p.date,week:p.week||monday(p.date),type:p.type||'other',blob:dataURLToBlob(p.data)})}tx.oncomplete=()=>{loadPhotos();render();alert('Backup restored successfully.')};tx.onerror=()=>alert('Photo data could not be restored.')}catch(e){alert('That file does not appear to be a valid Arbee Tracker backup.')}finally{event.target.value=''}}
 weightDate.value=localDate();photoDate.value=localDate();measurementDate.value=localDate();compareType.addEventListener('change',renderPhotoSelectors);
+checkForUpdates();
 openDB().then(loadPhotos).catch(()=>alert('Photo storage could not be opened in this browser.'));
 render();
 </script>
