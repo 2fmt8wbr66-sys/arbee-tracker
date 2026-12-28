@@ -1,0 +1,369 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#172b27">
+<title>Arbee Tracker</title>
+<style>
+:root {
+  --green:#172b27; --light:#b7d9c5; --bg:#f4f6f3;
+  --card:#fff; --text:#23332d; --muted:#718078;
+  --border:#e2e9e3; --accent:#477b60;
+}
+* {box-sizing:border-box}
+body {
+  margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+header {
+  background:var(--green);color:white;padding:25px 20px 22px;
+}
+.brand {font-size:25px;font-weight:800;letter-spacing:2px}
+.brand span {color:var(--light)}
+header p {font-size:12px;color:#c8d8ce;letter-spacing:1px}
+main {max-width:650px;margin:auto;padding:18px 16px 100px}
+nav {
+  position:fixed;bottom:0;left:0;right:0;z-index:5;
+  background:white;border-top:1px solid var(--border);
+  display:flex;justify-content:space-around;padding:10px 2px;
+  padding-bottom:max(10px,env(safe-area-inset-bottom));
+}
+nav button {
+  border:0;background:none;color:var(--muted);
+  font-size:11px;padding:6px;flex:1;
+}
+nav button.active {color:var(--accent);font-weight:700}
+nav span {display:block;font-size:21px;margin-bottom:3px}
+h2 {font-size:22px;margin:5px 0 16px}
+h3 {font-size:15px;margin:0 0 12px}
+.card {
+  background:var(--card);border:1px solid var(--border);
+  border-radius:16px;padding:17px;margin-bottom:14px;
+}
+.grid {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.metric {background:#f1f5f1;border-radius:12px;padding:14px}
+.metric small {display:block;color:var(--muted);font-size:11px}
+.metric strong {display:block;font-size:25px;margin-top:6px}
+.muted {color:var(--muted);font-size:13px}
+input,button,select {
+  font:inherit;
+}
+input,select {
+  width:100%;padding:12px;border:1px solid var(--border);
+  border-radius:10px;background:white;margin:6px 0 12px;
+  color:var(--text);
+}
+label {font-size:12px;font-weight:650}
+.primary {
+  width:100%;border:0;border-radius:11px;padding:14px;
+  background:var(--green);color:white;font-weight:700;
+}
+.secondary {
+  border:1px solid var(--border);background:white;
+  border-radius:10px;padding:10px 13px;color:var(--text);
+}
+.row {display:flex;justify-content:space-between;align-items:center;gap:10px}
+.entry {
+  display:flex;justify-content:space-between;
+  padding:12px 0;border-bottom:1px solid var(--border);
+}
+.entry:last-child {border:0}
+.good {color:var(--accent);font-weight:700}
+.barrow {display:flex;align-items:center;gap:8px;margin:12px 0;font-size:11px}
+.bar {height:10px;background:var(--light);border-radius:10px;min-width:2px}
+.photo {
+  width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;
+}
+.gallery {display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.photo-item small {display:block;margin-top:5px;color:var(--muted)}
+.compare {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.compare img {width:100%;border-radius:10px;aspect-ratio:3/4;object-fit:cover}
+.hidden {display:none!important}
+.notice {font-size:12px;color:var(--muted);line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">ARBEE <span>TRACKER</span></div>
+  <p>YOUR JOURNEY. YOUR PROGRESS.</p>
+</header>
+
+<main>
+<section id="home">
+  <h2>My Journey</h2>
+  <p class="muted" id="today"></p>
+  <div class="grid">
+    <div class="metric"><small>Latest weekly average</small><strong id="average">—</strong></div>
+    <div class="metric"><small>Total weight lost</small><strong id="lost">—</strong></div>
+    <div class="metric"><small>Goal weight</small><strong id="goalDisplay">Not set</strong></div>
+    <div class="metric"><small>Remaining to goal</small><strong id="remaining">—</strong></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>Weekly progress</h3>
+    <div id="chart" class="muted">Your weekly averages will appear here.</div>
+  </div>
+  <div class="card">
+    <div class="row"><h3>This week's entries</h3><span class="muted" id="weekCount"></span></div>
+    <div id="recent"></div>
+  </div>
+</section>
+
+<section id="weigh" class="hidden">
+  <h2>Daily weigh-in</h2>
+  <div class="card">
+    <h3>Record your weight</h3>
+    <label for="weightDate">Date</label>
+    <input type="date" id="weightDate">
+    <label for="weightValue">Weight (kg)</label>
+    <input type="number" id="weightValue" min="0" max="500" step="0.1" placeholder="e.g. 95.4">
+    <button class="primary" onclick="saveWeight()">Save weigh-in</button>
+    <p class="notice">You can enter or correct a previous date. Saving another weight for the same date replaces the previous entry.</p>
+  </div>
+  <div class="card">
+    <h3>All weigh-ins</h3>
+    <div id="allEntries"></div>
+  </div>
+</section>
+
+<section id="photos" class="hidden">
+  <h2>Photo journal</h2>
+  <div class="card">
+    <h3>Add a physique photo</h3>
+    <label for="photoDate">Photo date</label>
+    <input type="date" id="photoDate">
+    <label for="photoFile">Choose photo</label>
+    <input type="file" id="photoFile" accept="image/*">
+    <button class="primary" onclick="savePhoto()">Save photo</button>
+    <p class="notice">Photos are stored in this browser on this device. They are not uploaded to GitHub.</p>
+  </div>
+  <div class="card">
+    <h3>Compare two weeks</h3>
+    <label for="weekA">First week</label>
+    <select id="weekA"></select>
+    <label for="weekB">Second week</label>
+    <select id="weekB"></select>
+    <button class="primary" onclick="comparePhotos()">Compare photos</button>
+    <div id="comparison" style="margin-top:15px"></div>
+  </div>
+  <div class="card">
+    <h3>Your photo gallery</h3>
+    <div class="gallery" id="gallery"></div>
+    <p id="noPhotos" class="muted">Your photos will appear here.</p>
+  </div>
+</section>
+
+<section id="goals" class="hidden">
+  <h2>My goals</h2>
+  <div class="card">
+    <h3>Set your goal weight</h3>
+    <label for="goalValue">Target weight (kg)</label>
+    <input type="number" id="goalValue" min="0" max="500" step="0.1" placeholder="e.g. 85">
+    <button class="primary" onclick="saveGoal()">Save goal</button>
+  </div>
+  <div class="card">
+    <h3>Weekly results</h3>
+    <div id="weeklyResults"></div>
+  </div>
+</section>
+</main>
+
+<nav>
+  <button class="active" onclick="showTab('home',this)"><span>⌂</span>Home</button>
+  <button onclick="showTab('weigh',this)"><span>⚖</span>Weigh-in</button>
+  <button onclick="showTab('photos',this)"><span>▧</span>Photos</button>
+  <button onclick="showTab('goals',this)"><span>◎</span>Goals</button>
+</nav>
+
+<script>
+const KEY='arbee-weights-v1';
+const GOAL='arbee-goal-v1';
+let weights=JSON.parse(localStorage.getItem(KEY)||'[]');
+let goal=Number(localStorage.getItem(GOAL)||0);
+let photos=[];
+
+function localDate(d=new Date()){
+  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+}
+function monday(date){
+  const d=new Date(date+'T12:00:00');
+  d.setDate(d.getDate()-((d.getDay()+6)%7));
+  return localDate(d);
+}
+function weekEnd(start){
+  const d=new Date(start+'T12:00:00');
+  d.setDate(d.getDate()+6);
+  return localDate(d);
+}
+function fmt(date){
+  return new Date(date+'T12:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'});
+}
+function weeks(){
+  const groups={};
+  weights.forEach(e=>{
+    const w=monday(e.date);
+    (groups[w] ||= []).push(e);
+  });
+  return Object.keys(groups).sort().map(w=>{
+    const entries=groups[w];
+    return {start:w,end:weekEnd(w),entries,
+      avg:entries.reduce((s,e)=>s+e.weight,0)/entries.length};
+  });
+}
+function saveWeights(){
+  weights.sort((a,b)=>b.date.localeCompare(a.date));
+  localStorage.setItem(KEY,JSON.stringify(weights));
+}
+function showTab(id,button){
+  document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+  button.classList.add('active');
+  render();
+}
+function saveWeight(){
+  const date=document.getElementById('weightDate').value;
+  const value=Number(document.getElementById('weightValue').value);
+  if(!date||!Number.isFinite(value)||value<=0||value>500){
+    alert('Please enter a valid date and weight.');return;
+  }
+  weights=weights.filter(e=>e.date!==date);
+  weights.push({date,weight:value});
+  saveWeights();
+  document.getElementById('weightValue').value='';
+  render();
+  alert('Weigh-in saved!');
+}
+function saveGoal(){
+  const v=Number(document.getElementById('goalValue').value);
+  if(!Number.isFinite(v)||v<=0||v>500){alert('Please enter a valid goal weight.');return;}
+  goal=v;localStorage.setItem(GOAL,String(goal));render();
+  alert('Goal saved!');
+}
+function render(){
+  const today=localDate();
+  document.getElementById('today').textContent=fmt(today);
+  const ws=weeks();
+  const latest=ws.at(-1);
+  const first=ws[0];
+  document.getElementById('average').textContent=latest?latest.avg.toFixed(1)+' kg':'—';
+  const total=first&&latest?first.avg-latest.avg:0;
+  document.getElementById('lost').textContent=first&&latest?(total>0?total.toFixed(1)+' kg':total.toFixed(1)+' kg'):'—';
+  document.getElementById('goalDisplay').textContent=goal?goal.toFixed(1)+' kg':'Not set';
+  document.getElementById('remaining').textContent=goal&&latest?Math.max(0,latest.avg-goal).toFixed(1)+' kg':'—';
+  const thisWeek=weights.filter(e=>monday(e.date)===monday(today));
+  document.getElementById('weekCount').textContent=thisWeek.length+' entries';
+  document.getElementById('recent').innerHTML=thisWeek.sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<div class="entry"><span>${fmt(e.date)}</span><b>${e.weight.toFixed(1)} kg</b></div>`).join('')||'<p class="muted">No entries this week yet.</p>';
+  document.getElementById('allEntries').innerHTML=weights.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<div class="entry"><span>${fmt(e.date)}</span><span><b>${e.weight.toFixed(1)} kg</b> <button class="secondary" onclick="deleteWeight('${e.date}')">Delete</button></span></div>`).join('')||'<p class="muted">No weigh-ins yet.</p>';
+  const max=Math.max(...ws.map(w=>w.avg),1);
+  document.getElementById('chart').innerHTML=ws.length?ws.map((w,i)=>`<div class="barrow"><span style="width:48px">W${i+1}</span><div class="bar" style="width:${Math.max(3,w.avg/max*65)}%"></div><b>${w.avg.toFixed(1)} kg</b></div>`).join(''):'Your weekly averages will appear here.';
+  document.getElementById('weeklyResults').innerHTML=ws.map((w,i)=>{
+    const change=i? w.avg-ws[i-1].avg:null;
+    return `<div class="entry"><div><b>Week ${i+1}</b><br><small class="muted">${fmt(w.start)} – ${fmt(w.end)}</small></div><div style="text-align:right"><b>${w.avg.toFixed(2)} kg</b><br><small class="${change!==null&&change<0?'good':'muted'}">${change===null?'Starting average':(change>0?'+':'')+change.toFixed(2)+' kg'}</small></div></div>`;
+  }).join('')||'<p class="muted">Your weekly results will appear here.</p>';
+  document.getElementById('goalValue').value=goal||'';
+  renderWeekSelectors();
+  renderGallery();
+}
+function deleteWeight(date){
+  if(!confirm('Delete this weigh-in?'))return;
+  weights=weights.filter(e=>e.date!==date);saveWeights();render();
+}
+
+// Photo storage uses IndexedDB, separate from the weight records.
+let db;
+const request=indexedDB.open('ArbeePhotoStore',1);
+request.onupgradeneeded=()=>request.result.createObjectStore('photos',{keyPath:'id',autoIncrement:true});
+request.onsuccess=()=>{
+  db=request.result;
+  loadPhotos();
+};
+request.onerror=()=>alert('Photo storage could not be opened in this browser.');
+
+function loadPhotos(){
+  if(!db)return;
+  const req=db.transaction('photos','readonly').objectStore('photos').getAll();
+  req.onsuccess=()=>{photos=req.result;renderGallery();renderWeekSelectors();};
+}
+function savePhoto(){
+  const date=document.getElementById('photoDate').value;
+  const file=document.getElementById('photoFile').files[0];
+  if(!date||!file){alert('Please select a date and photo.');return;}
+  if(!file.type.startsWith('image/')){alert('Please choose an image.');return;}
+  if(file.size>15*1024*1024){alert('Please choose a photo smaller than 15 MB.');return;}
+  if(!db){alert('Photo storage is not ready yet. Please try again.');return;}
+  const tx=db.transaction('photos','readwrite');
+  tx.objectStore('photos').add({date,blob:file,week:monday(date)});
+  tx.oncomplete=()=>{
+    document.getElementById('photoFile').value='';
+    loadPhotos();
+    alert('Photo saved!');
+  };
+  tx.onerror=()=>alert('Could not save this photo.');
+}
+function renderGallery(){
+  const el=document.getElementById('gallery');
+  if(!el)return;
+  el.innerHTML='';
+  photos.slice().sort((a,b)=>b.date.localeCompare(a.date)).forEach(p=>{
+    const url=URL.createObjectURL(p.blob);
+    const item=document.createElement('div');
+    item.className='photo-item';
+    const img=document.createElement('img');
+    img.className='photo';img.src=url;img.alt='Progress photo '+p.date;
+    const label=document.createElement('small');
+    label.textContent=fmt(p.date);
+    const del=document.createElement('button');
+    del.className='secondary';del.textContent='Delete';
+    del.style.marginTop='6px';
+    del.onclick=()=>deletePhoto(p.id);
+    item.append(img,label,del);el.append(item);
+  });
+  document.getElementById('noPhotos').classList.toggle('hidden',photos.length>0);
+}
+function deletePhoto(id){
+  if(!confirm('Delete this photo?'))return;
+  const tx=db.transaction('photos','readwrite');
+  tx.objectStore('photos').delete(id);
+  tx.oncomplete=loadPhotos;
+}
+function renderWeekSelectors(){
+  const weeksList=[...new Set(photos.map(p=>p.week))].sort();
+  ['weekA','weekB'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(!el)return;
+    const previous=el.value;
+    el.innerHTML=weeksList.map(w=>`<option value="${w}">${fmt(w)} week</option>`).join('');
+    if(weeksList.includes(previous))el.value=previous;
+  });
+  if(weeksList.length>1){
+    document.getElementById('weekA').value=weeksList[0];
+    document.getElementById('weekB').value=weeksList.at(-1);
+  }
+}
+function comparePhotos(){
+  const a=document.getElementById('weekA').value;
+  const b=document.getElementById('weekB').value;
+  const pa=photos.filter(p=>p.week===a).sort((x,y)=>y.date.localeCompare(x.date))[0];
+  const pb=photos.filter(p=>p.week===b).sort((x,y)=>y.date.localeCompare(x.date))[0];
+  const el=document.getElementById('comparison');
+  el.innerHTML='';
+  if(!pa||!pb){el.textContent='Please add photos for both selected weeks.';return;}
+  const wrap=document.createElement('div');wrap.className='compare';
+  [pa,pb].forEach(p=>{
+    const col=document.createElement('div');
+    const img=document.createElement('img');
+    img.src=URL.createObjectURL(p.blob);
+    const label=document.createElement('small');label.textContent=fmt(p.date);
+    col.append(img,label);wrap.append(col);
+  });
+  el.append(wrap);
+}
+
+document.getElementById('weightDate').value=localDate();
+document.getElementById('photoDate').value=localDate();
+render();
+</script>
+</body>
+</html>
